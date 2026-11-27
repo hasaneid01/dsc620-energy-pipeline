@@ -104,7 +104,7 @@ cp .env.example .env               # optional: no key is needed; you may add a c
 
 python run_pipeline.py             # extract + transform + test + load (about 7 minutes)
 python dashboard/app.py            # then open http://127.0.0.1:8050
-pytest                             # 58 tests
+pytest                             # 60 tests
 ```
 
 - `python run_pipeline.py --skip-extract` rebuilds the warehouse from the raw files already saved

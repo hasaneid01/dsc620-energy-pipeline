@@ -412,7 +412,7 @@ pip install -r requirements.txt        # pinned versions, Python 3.12
 python run_pipeline.py                 # extract + stage + test + model + load (~7 min)
 python run_pipeline.py --skip-extract  # rebuild from the saved raw files (~4 s)
 python dashboard/app.py                # http://127.0.0.1:8050
-pytest                                 # 58 tests
+pytest                                 # 60 tests
 \end{Verbatim}
 
 \textbf{The log.} Each run appends to \code{logs/pipeline.log} and rewrites \code{logs/last\_run.json}.
@@ -431,7 +431,7 @@ staging.stg_prices   514941 rows  checksum c7f32c2585b52e3851c0c2221ee7bb3a   (r
 The offline test \code{test\_second\_run\_changes\_nothing} checks the same property on every
 \code{pytest} run.
 
-\textbf{Tests.} There are 58 \code{pytest} tests:
+\textbf{Tests.} There are 60 \code{pytest} tests:
 \begin{itemize}
 \item \emph{Unit tests} cover the Eurostat cell parser, the quarter-hour average, the negative-hour
   rule, the 23- and 25-hour days and the 743- and 745-hour months, the bands, the price gap, the
@@ -444,7 +444,7 @@ The offline test \code{test\_second\_run\_changes\_nothing} checks the same prop
 (\code{.github/workflows/ci.yml}) installs the pinned requirements, runs \code{pytest}, runs the
 pipeline live on a short window (\code{--start 2026-08-01}: 7 API calls and the Eurostat file),
 checks that the fact table is not empty, and keeps the log as an artifact. The same steps were
-verified on a fresh clone: 58 tests passed, and the short run loaded 28 fact rows in 50\,s.
+verified on a fresh clone: 60 tests passed, and the short run loaded 28 fact rows in about a minute.
 
 % =====================================================================================
 \section{Limitations and Next Steps}

@@ -54,3 +54,11 @@ def test_figures_with_empty_selection(data):
 def test_app_without_warehouse_explains_what_to_do(tmp_path):
     app = create_app(tmp_path / "missing.duckdb")
     assert "python run_pipeline.py" in str(app.layout)
+
+
+def test_table_shows_a_dash_when_a_band_is_missing():
+    no_high = three_months().assign(renewable_band=["low", "mid", "mid"])
+    _, _, _, _, table = make_figures(no_high, ["France"], [2025, 2025])
+    cells = [td.children for td in table.children[1].children[0].children]
+    assert "nan" not in " ".join(cells)
+    assert cells[1] == "–"  # no high-renewable month: no price to show

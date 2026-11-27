@@ -72,3 +72,12 @@ def test_empty_raw_file_stops_without_loading(paths):
     (raw / "prices" / "AT" / "2026.json").write_text(json.dumps({"unix_seconds": [], "price": []}))
     assert run_pipeline.main(args) == 1
     assert not db.exists()
+
+
+def test_skip_extract_without_raw_files_says_what_to_do(tmp_path):
+    args = ["--skip-extract", "--raw-dir", str(tmp_path / "raw"), "--db", str(tmp_path / "w.duckdb"),
+            "--log-dir", str(tmp_path / "logs")]
+    assert run_pipeline.main(args) == 1
+    summary = json.loads((tmp_path / "logs" / "last_run.json").read_text())
+    assert summary["status"] == "stopped"
+    assert "without --skip-extract" in summary["error"]

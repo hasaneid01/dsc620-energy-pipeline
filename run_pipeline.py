@@ -18,7 +18,7 @@ from pathlib import Path
 import pandas as pd
 
 from src import config
-from src.extract.generation import extract_generation
+from src.extract.generation import RAW_FILE, extract_generation
 from src.extract.prices import extract_prices
 from src.load.load import load_warehouse
 from src.quality import checks
@@ -63,6 +63,10 @@ def build(raw_dir, db_path, start_month):
     """Steps 2 to 5: staging, data tests, model and load. Returns the run summary."""
     countries = config.load_countries()
     results = []
+    missing = [str(path) for path in (raw_dir / "prices", raw_dir / RAW_FILE) if not path.exists()]
+    if missing:
+        raise checks.DataTestFailure(f"raw files missing ({', '.join(missing)}): "
+                                     "run python run_pipeline.py without --skip-extract first")
 
     log.info("2/5 staging")
     stg_prices, price_counts = staging.stage_prices(raw_dir)

@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # lets "python dashboard/app.py" import the src package
 
 import duckdb  # noqa: E402
+import pandas as pd  # noqa: E402
 import plotly.express as px  # noqa: E402
 import plotly.graph_objects as go  # noqa: E402
 from dash import Dash, Input, Output, dcc, html  # noqa: E402
@@ -111,13 +112,18 @@ def negative_hours_chart(gaps):
     return style(fig, 380)
 
 
+def number(value, spec):
+    """A table cell: the formatted value, or a dash when there is no value (e.g. no high month)."""
+    return "–" if pd.isna(value) else format(value, spec)
+
+
 def results_table(gaps):
     """The same numbers as a table, so no value is readable only by hovering or by color."""
     header = ["Country", "High months: price", "Low months: price", "Gap",
               "High months: negative h", "Low months: negative h"]
-    rows = [html.Tr([html.Td(g.country_name), html.Td(f"{g.high_avg_price:.1f}"),
-                     html.Td(f"{g.low_avg_price:.1f}"), html.Td(f"{g.price_gap:+.1f}"),
-                     html.Td(f"{g.high_neg_hours:.0f}"), html.Td(f"{g.low_neg_hours:.0f}")])
+    rows = [html.Tr([html.Td(g.country_name), html.Td(number(g.high_avg_price, ".1f")),
+                     html.Td(number(g.low_avg_price, ".1f")), html.Td(number(g.price_gap, "+.1f")),
+                     html.Td(number(g.high_neg_hours, ".0f")), html.Td(number(g.low_neg_hours, ".0f"))])
             for g in gaps.itertuples()]
     return html.Table([html.Thead(html.Tr([html.Th(h) for h in header])), html.Tbody(rows)],
                       className="results")
