@@ -1,0 +1,33 @@
+ #  geo  fuel         month       GWh (raw)      #  geo  fuel         month       GWh (raw)
+ 1  AT  RA300 Wind   2026-06       696.831      33  DE  TOTAL Total  2026-07     39404.847
+ 2  AT  RA400 Solar  2026-06      1428.673      34  DE  RA300 Wind   2026-08      9291.000
+ 3  AT  TOTAL Total  2026-06      6494.932      35  DE  RA400 Solar  2026-08     13390.000
+ 4  AT  RA300 Wind   2026-07       687.654      36  DE  TOTAL Total  2026-08     38525.103
+ 5  AT  RA400 Solar  2026-07      1475.619      37  FR  RA300 Wind   2026-06      2900.190
+ 6  AT  TOTAL Total  2026-07      5485.045      38  FR  RA400 Solar  2026-06      5096.814
+ 7  AT  RA300 Wind   2026-08       543.022      39  FR  TOTAL Total  2026-06     42517.916
+ 8  AT  RA400 Solar  2026-08      1389.509      40  FR  RA300 Wind   2026-07      2965.616
+ 9  AT  TOTAL Total  2026-08      5117.449      41  FR  RA400 Solar  2026-07      5363.148
+10  BE  RA300 Wind   2026-06       938.966      42  FR  TOTAL Total  2026-07     44312.217
+11  BE  RA400 Solar  2026-06      1525.843      43  FR  RA300 Wind   2026-08      3005.056
+12  BE  TOTAL Total  2026-06      4293.349      44  FR  RA400 Solar  2026-08      4680.866
+13  BE  RA300 Wind   2026-07       698.165      45  FR  TOTAL Total  2026-08     39941.774
+14  BE  RA400 Solar  2026-07      1692.854      46  NL  RA300 Wind   2026-06      2117.548
+15  BE  TOTAL Total  2026-07      4264.221      47  NL  RA400 Solar  2026-06      3936.305
+16  BE  RA300 Wind   2026-08       813.258      48  NL  TOTAL Total  2026-06     11115.952
+17  BE  RA400 Solar  2026-08      1386.370      49  NL  RA300 Wind   2026-07      1848.086
+18  BE  TOTAL Total  2026-08      4059.612      50  NL  RA400 Solar  2026-07      4037.786
+19  CZ  RA300 Wind   2026-06        34.662      51  NL  TOTAL Total  2026-07     11274.369
+20  CZ  RA400 Solar  2026-06       627.007      52  NL  RA300 Wind   2026-08      1878.358
+21  CZ  TOTAL Total  2026-06      5599.684      53  NL  RA400 Solar  2026-08      3437.680
+22  CZ  RA300 Wind   2026-07        53.254      54  NL  TOTAL Total  2026-08     11871.869
+23  CZ  RA400 Solar  2026-07       659.322      55  PL  RA300 Wind   2026-06      1115.073
+24  CZ  TOTAL Total  2026-07      5868.304      56  PL  RA400 Solar  2026-06      3272.487
+25  CZ  RA300 Wind   2026-08        47.580      57  PL  TOTAL Total  2026-06     13221.502
+26  CZ  RA400 Solar  2026-08       641.522      58  PL  RA300 Wind   2026-07      2105.774
+27  CZ  TOTAL Total  2026-08      5739.670      59  PL  RA400 Solar  2026-07      3047.220
+28  DE  RA300 Wind   2026-06      7941.000      60  PL  TOTAL Total  2026-07     13560.644
+29  DE  RA400 Solar  2026-06     13234.000      61  PL  RA300 Wind   2026-08      1611.215
+30  DE  TOTAL Total  2026-06     35895.822      62  PL  RA400 Solar  2026-08      3156.021
+31  DE  RA300 Wind   2026-07     10077.000      63  PL  TOTAL Total  2026-08     13783.727
+32  DE  RA400 Solar  2026-07     14233.000

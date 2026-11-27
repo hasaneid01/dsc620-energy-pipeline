@@ -1,0 +1,15 @@
+$ python3 -m src.extract.prices --start 2026-11-01 --end 2026-11-07
+DE-LU  -> DEU:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+FR     -> FRA:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+PL     -> POL:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+  HTTP 429, attempt 1/5, waiting 10s
+NL     -> NLD:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+BE     -> BEL:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+AT     -> AUT:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+  HTTP 429, attempt 1/5, waiting 10s
+  HTTP 429, attempt 2/5, waiting 20s
+CZ     -> CZE:   672 price records | licence: CC BY 4.0 from Bundesnetzagentur | SMARD.de
+TOTAL: 4704 price records from 7 zones
+
+$ python3 -m src.extract.generation
+Saved nrg_cb_pem_2026-11-14.tsv.gz: 1842 rows (country x fuel x unit) x 225 monthly columns

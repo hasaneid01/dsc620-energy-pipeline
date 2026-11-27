@@ -1,0 +1,137 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[a4paper,margin=1.8cm,top=1.3cm,bottom=1.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{fancyvrb}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{titlesec}
+
+\hypersetup{
+  pdftitle={Renewable Energy and Wholesale Electricity Prices in Europe (DSC 620 Project Proposal)},
+  pdfauthor={Hasan Eid (202004902)},
+  pdfsubject={DSC 620 Data Engineering, Lebanese American University}
+}
+% The Eurostat link contains "&", so it is defined here, outside the table.
+\urldef{\estatfile}\url{https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/nrg_cb_pem/?format=TSV&compressed=true}
+
+\titleformat{\section}{\normalsize\bfseries}{\thesection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{6pt}{2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\pagestyle{plain}
+
+\begin{document}
+
+% ---------- Header ----------
+\begin{center}
+  {\large\bfseries Lebanese American University}\\[2pt]
+  DSC 620 -- Data Engineering \quad\textbullet\quad Course Project Proposal\\[6pt]
+  {\Large\bfseries Renewable Energy and Wholesale Electricity Prices in Europe}
+\end{center}
+\vspace{-4pt}
+\rule{\linewidth}{0.4pt}
+
+% ---------- 1. Team ----------
+\section{Team and Project}
+\begin{tabularx}{\linewidth}{@{}lLll@{}}
+  \textbf{Student} & Hasan Eid \quad (ID 202004902)       & \textbf{Instructor} & Dr.\ Ahmad Audi \\
+  \textbf{Team}    & Individual                          & \textbf{Date}       & November 14, 2026 \\
+  \textbf{Topic}   & Own topic (not from the catalogue)  &                     & \\
+\end{tabularx}
+
+% ---------- 2. Question ----------
+\section{The Question}
+\textbf{Since the 2022 energy crisis, have European countries with a higher share of wind and solar
+generation experienced lower wholesale electricity prices and more negative-price hours, and which
+countries have benefited the most?}
+
+The answer is a chart and a number: for seven countries, the monthly share of wind and solar in
+electricity generation plotted against the average day-ahead price (\texteuro/MWh) and the number of
+negative-price hours, from January 2022 to the latest month; and, for each country, the price gap
+between its high- and low-renewable months.
+
+\textbf{Who would ask it.} Energy-policy analysts deciding on further renewable investment, electricity
+traders and large industrial consumers planning around price swings, and regulators tracking how the
+2022 price crisis has eased.
+
+% ---------- 3. Sources ----------
+\section{Sources}
+Two sources of two different types (one API, one file). Both are public and free, need no login or key,
+allow reuse with credit, and are not restricted by \texttt{robots.txt}. They join on \emph{country} and
+\emph{month}.
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}p{2.1cm}LL@{}}
+\toprule
+ & \textbf{Source 1: Energy-Charts day-ahead prices} & \textbf{Source 2: Eurostat monthly generation} \\
+\midrule
+Publisher    & Fraunhofer ISE (Germany) & Eurostat (statistical office of the EU) \\
+Type         & REST API, JSON &
+               File: gzip-compressed TSV of the whole dataset \texttt{nrg\_cb\_pem} (0.5\,MB, 1{,}842 rows $\times$ 225 months) \\
+URL          & \url{https://api.energy-charts.info/price} & \estatfile \\
+Content      & Day-ahead price per bidding zone in \texteuro/MWh; hourly until 30 Sep 2025, every 15 minutes from 1 Oct 2025 &
+               Net electricity generation per country, fuel (wind, solar, total, \ldots) and month, in GWh; missing values written as ``:'', some flagged (\texttt{e} = estimated) \\
+Access       & One GET per zone and date range; 5\,s wait between calls; retry with back-off on HTTP 429 &
+               Download of the whole file over HTTPS (Eurostat's bulk-download service) \\
+API key      & None & None \\
+Updates      & Daily (next-day prices) & Monthly (latest data: August 2026) \\
+Terms of use & CC BY 4.0 for all 7 zones, as stated in each API response (data from Bundesnetzagentur \textbar{} SMARD.de); \texttt{robots.txt}: no restriction &
+               Reuse for any purpose is allowed if the source is acknowledged (Eurostat copyright notice); \texttt{robots.txt}: no restriction \\
+\bottomrule
+\end{tabularx}
+}
+
+\smallskip
+\textbf{Countries (7):} Germany (bidding zone DE-LU), France, Poland, Netherlands, Belgium, Austria,
+Czechia. Left out: countries split into several price zones (Denmark, Sweden, Norway, Italy), zones
+without an open price licence (e.g.\ Spain), and Switzerland (incomplete prices when tested).
+Ember's monthly data, named in the topic request email, was replaced by Eurostat because the server
+hosting Ember's file blocks automated downloads in its \texttt{robots.txt}.
+\textbf{Credit:} Energy-Charts / Fraunhofer ISE, Bundesnetzagentur \textbar{} SMARD.de, and Eurostat;
+raw files stay in \texttt{data/raw/} and are not published in the repository.
+
+% ---------- 4. Proof ----------
+\section{Proof: Records Pulled by Code}
+Both sources were pulled on November 14, 2026 by the project's own extractors
+(\texttt{src/extract/prices.py} and \texttt{src/extract/generation.py}). Each response is saved untouched
+in \texttt{data/raw/} and logged in a manifest (source, URL, time, number of records). The printouts are
+in the appendix.
+
+\smallskip
+{\small
+\begin{tabularx}{\linewidth}{@{}lLr@{}}
+\toprule
+\textbf{Source} & \textbf{What was pulled} & \textbf{Records} \\
+\midrule
+Energy-Charts API & 7 bidding zones, November 1--7, 2026 (672 per zone, 15-minute prices) & 4{,}704 \\
+Eurostat file     & Whole dataset, January 2008 to September 2026 (one row per country, fuel and unit);
+                    for the 7 countries, wind, solar and total hold 1{,}176 monthly values from January 2022
+                    to August 2026 & 1{,}842 rows \\
+\bottomrule
+\end{tabularx}
+}
+
+% ---------- Appendix ----------
+\newpage
+\section*{Appendix: Printouts of the Pulled Records}
+
+\textbf{A.\ Extraction runs} (console output, unedited). The \texttt{HTTP 429} lines show the
+rate-limit retry working.
+\VerbatimInput[fontsize=\scriptsize,frame=single]{proof_run_log.txt}
+
+\textbf{B.\ Source 1, first 50 records} (zone DE-LU; timestamps in UTC, so 2026-10-31 23:00 UTC is
+midnight on November 1 in Germany).
+\VerbatimInput[fontsize=\scriptsize,frame=single]{proof_prices.txt}
+
+\textbf{C.\ Source 2, 63 records} (all 7 countries; wind, solar and total generation; June to August
+2026; values exactly as in the file).
+\VerbatimInput[fontsize=\scriptsize,frame=single]{proof_eurostat.txt}
+
+\end{document}
