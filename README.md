@@ -12,8 +12,13 @@ industrial consumers planning around price swings, and regulators tracking how t
 **Answer** (run of 27 November 2026, January 2022 to September 2026): in all seven countries, the
 months with the highest wind and solar share were cheaper than the months with the lowest share, by
 80 €/MWh on average. Belgium gained the most (−118 €/MWh). In those months, Belgium also had 49
-negative-price hours per month, against 7. This is an association, not proof of cause: gas prices
-also drive electricity prices, and they fell from their 2022 peak while wind and solar grew.
+negative-price hours per month, against 7.
+
+Most of that gap comes from 2022, when gas prices peaked and shares were at their lowest. From 2023
+on, the gap is 20 €/MWh on average, and in Austria it reverses. Comparing months only within the
+same year, high-renewable months are still cheaper in all seven countries, by 31 €/MWh on average.
+Negative-price hours rise clearly with the share. This is an association, not proof of cause: gas
+prices also drive electricity prices, and they fell from their 2022 peak while wind and solar grew.
 
 ![Dashboard](docs/img/dashboard.png)
 

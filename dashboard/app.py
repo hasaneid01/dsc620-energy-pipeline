@@ -164,7 +164,8 @@ def create_app(db_path=DUCKDB_PATH):
         html.H1("Do wind and solar lower electricity prices in Europe?"),
         html.P("Monthly day-ahead prices and wind + solar share of net generation in seven countries, "
                f"{df['month'].min()} to {df['month'].max()}. A month is high-, mid- or low-renewable "
-               "by where its share ranks among that country's months (thirds).", className="lead"),
+               "by where its share ranks among that country's months (thirds). Move the years to "
+               "2023-2026 to leave out the 2022 gas-price crisis.", className="lead"),
         html.Div([
             html.Div([html.Label("Countries"),
                       dcc.Checklist(id="countries", options=countries, value=countries, inline=True)]),
