@@ -1,0 +1,330 @@
+% DSC 620 project talk (10 minutes + 5 of questions). Compile: tectonic docs/slides/slides.tex
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage{fontspec}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+
+\definecolor{ink}{HTML}{0B0B0B}
+\definecolor{muted}{HTML}{52514E}
+\definecolor{accent}{HTML}{2A78D6}
+\definecolor{deep}{HTML}{104281}
+\definecolor{boxfill}{HTML}{EEF4FC}
+\definecolor{warnred}{HTML}{C0392B}
+\definecolor{surface}{HTML}{FCFCFB}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=surface}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{frametitle}{fg=deep}
+\setbeamercolor{title}{fg=deep}
+\setbeamercolor{structure}{fg=accent}
+\setbeamerfont{frametitle}{size=\Large,series=\bfseries}
+\setbeamertemplate{itemize items}{\textcolor{accent}{\textbullet}}
+\setbeamertemplate{footline}{\hfill\textcolor{muted}{\scriptsize Hasan Eid \enspace\textbullet\enspace DSC 620 \enspace\textbullet\enspace \insertframenumber/\inserttotalframenumber}\hspace{4mm}\vspace{3mm}}
+\setbeamertemplate{frametitle}{\vspace{4mm}\insertframetitle\par\vspace{1mm}{\color{accent}\rule{18mm}{1.2pt}}}
+
+\newcommand{\eur}{€}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\hl}[1]{\leavevmode{\color{deep}\bfseries #1}}
+\tikzset{
+  box/.style={draw=accent, fill=boxfill, rounded corners=2pt, align=center, font=\scriptsize,
+              inner sep=4pt, minimum height=10mm},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=muted},
+  layer/.style={draw=muted!50, dashed, rounded corners=3pt, inner sep=5pt},
+  lbl/.style={font=\tiny\bfseries, text=muted},
+}
+
+\title{Do Wind and Solar Lower Electricity Prices in Europe?}
+\subtitle{An end-to-end data pipeline: Energy-Charts + Eurostat $\rightarrow$ DuckDB $\rightarrow$ Dash}
+\author{Hasan Eid \quad (202004902)}
+\institute{DSC 620 Data Engineering \enspace\textbullet\enspace Lebanese American University \enspace\textbullet\enspace Dr.\ Ahmad Audi}
+\date{December 2026}
+
+\begin{document}
+
+\begin{frame}[plain]
+  \vspace{8mm}
+  {\color{deep}\Huge\bfseries Do wind and solar lower\\[2mm] electricity prices in Europe?\par}
+  \vspace{5mm}
+  {\large\color{muted} An end-to-end data pipeline: Energy-Charts API + Eurostat file\\
+  $\rightarrow$ raw $\rightarrow$ staging $\rightarrow$ tests $\rightarrow$ DuckDB star schema $\rightarrow$ Dash\par}
+  \vspace{10mm}
+  {\color{accent}\rule{30mm}{1.5pt}}\par\vspace{3mm}
+  \textbf{Hasan Eid} (202004902)\\
+  {\color{muted}DSC 620 Data Engineering \enspace\textbullet\enspace Lebanese American University \enspace\textbullet\enspace Dr.\ Ahmad Audi}
+\end{frame}
+
+% ------------------------------------------------------------------ 1. question and sources (2 min)
+\begin{frame}{The question}
+  \begin{columns}[T]
+    \begin{column}{0.56\textwidth}
+      \large Since the 2022 energy crisis, have countries with \hl{more wind and solar} had
+      \hl{lower day-ahead prices} and \hl{more negative-price hours}, and which countries benefited most?
+      \vspace{5mm}
+
+      \normalsize\color{muted}
+      Asked by energy-policy analysts, traders and large consumers, and regulators.\\[2mm]
+      7 countries: AT, BE, CZ, DE (zone DE-LU), FR, NL, PL\\
+      January 2022 to the latest month
+    \end{column}
+    \begin{column}{0.40\textwidth}
+      \centering
+      {\color{muted}\small Answer, one number per country:}\\[2mm]
+      {\color{deep}\fontsize{40}{44}\selectfont\bfseries $-$80}\\[1mm]
+      {\small \eur/MWh: average price gap between\\ high- and low-renewable months}\\[4mm]
+      {\color{deep}\fontsize{28}{32}\selectfont\bfseries 7 of 7}\\[1mm]
+      {\small countries cheaper when\\ wind and solar are high}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Two sources of two types, both free, no key}
+  \small
+  \begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.1cm}>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{5.3cm}@{}}
+    \toprule
+    & \textbf{Energy-Charts (Fraunhofer ISE)} & \textbf{Eurostat \code{nrg\_cb\_pem}} \\
+    \midrule
+    Type & REST API, JSON & file: whole dataset, TSV.gz \\
+    Content & day-ahead price per bidding zone & net generation per country, fuel, month \\
+    Volume & \hl{514,941} prices (35 calls) & 1,842 series $\times$ 225 months \\
+    Grain & hourly, then \hl{15 min from Oct 2025} & monthly, 1--2 months behind \\
+    Terms & CC BY 4.0, in every response & reuse with acknowledgement \\
+    \bottomrule
+  \end{tabular}
+  \vspace{4mm}
+
+  \begin{itemize}
+    \item The two sources use different keys: \code{DE-LU} (bidding zone) vs \code{DE} (Eurostat). A
+      tested mapping table, \code{seeds/countries.csv}, links them.
+    \item Ember (proposed by the topic email) was replaced: its \code{robots.txt} blocks automated
+      downloads.
+  \end{itemize}
+\end{frame}
+
+% ------------------------------------------------------------------ 2. architecture (2 min)
+\begin{frame}{Architecture: one command, five steps}
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=4mm and 6mm]
+    \node[box] (api) {Energy-Charts API\\ \tiny JSON, 35 calls};
+    \node[box, below=of api] (file) {Eurostat file\\ \tiny TSV.gz};
+    \node[box, right=of api, yshift=-7mm] (raw) {\code{data/raw/}\\ untouched files\\ + manifest};
+    \node[box, right=of raw] (stg) {\code{stg\_prices}\\ \code{stg\_generation}\\ \code{ref\_country}};
+    \node[box, right=of stg] (tests) {15 data tests\\ \tiny stop / quarantine / warn};
+    \node[box, below=of tests, yshift=-1mm, draw=warnred, fill=warnred!6] (quar) {\code{quarantine}};
+    \node[box, right=of tests] (model) {rules BR1--BR7\\ hourly $\rightarrow$ monthly};
+    \node[box, right=of model] (wh) {star schema\\ \code{fact\_country\_month}};
+    \node[box, below=of wh, yshift=-1mm] (dash) {Dash app};
+    \draw[arr] (api) -- (raw); \draw[arr] (file) -- (raw);
+    \draw[arr] (raw) -- (stg); \draw[arr] (stg) -- (tests); \draw[arr] (tests) -- (quar);
+    \draw[arr] (tests) -- (model); \draw[arr] (model) -- (wh); \draw[arr] (wh) -- (dash);
+    \begin{scope}[on background layer]
+      \node[layer, fit=(api)(file), label={[lbl]above:SOURCES}] {};
+      \node[layer, fit=(raw), label={[lbl]above:RAW}] {};
+      \node[layer, fit=(stg)(tests)(quar)(model), label={[lbl]above:STAGING}] {};
+      \node[layer, fit=(wh)(dash), label={[lbl]above:WAREHOUSE \& SERVING}] {};
+    \end{scope}
+  \end{tikzpicture}}
+  \vspace{4mm}
+
+  \raggedright\small
+  \code{python run\_pipeline.py} \quad extract $\rightarrow$ stage $\rightarrow$ test $\rightarrow$ model
+  $\rightarrow$ load, with a log and a JSON run summary\\[1mm]
+  {\color{muted}Python 3.12, requests, pandas, DuckDB, Dash; 58 pytest tests; GitHub Actions CI}
+\end{frame}
+
+\begin{frame}{Extraction: legal, polite, repeatable}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Prices}: one GET per zone and year\\
+      \small\code{data/raw/prices/<zone>/<year>.json}\\[1mm]
+      \normalsize A re-run overwrites the same 35 files and \hl{never duplicates them}.\\[3mm]
+      \textbf{Eurostat}: one download, gzip checked, fixed file name.\\[3mm]
+      \textbf{Manifest}: one line per raw file: source, URL, time, records, licence.
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Politeness and failures}
+      \begin{itemize}\small
+        \item honest User-Agent, 5\,s pause between calls
+        \item retry on HTTP 429, 5xx, timeouts and dropped connections
+        \item waits the server's \code{Retry-After}, else 10, 20, 40\,s
+        \item no retry on 4xx: fail fast
+      \end{itemize}
+      \vspace{2mm}
+      \small Real run: \hl{23 $\times$ HTTP 429}, all recovered, 7 minutes.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 3. live run (2 min)
+\begin{frame}[fragile]{Live run (log shortened)}
+\begin{semiverbatim}\footnotesize
+\$ python run_pipeline.py --skip-extract       \textcolor{muted}{# raw files already saved}
+1/5 extract: skipped, the saved raw files are used
+2/5 staging     stg_prices: 514941 staged \textbullet{} stg_generation: 1197 in scope
+3/5 data tests
+4/5 model       301176 hourly prices -> 413 monthly rows
+                joins: spine 413 -> 413 -> 413 rows
+5/5 load        fact_country_month   413 rows  checksum f3f44305...
+                quarantine           192 rows  checksum d634551c...
+    prices: 514941 staged = 514749 passed + 192 quarantined (counts add up)
+=== ok in 3.4 s
+\end{semiverbatim}
+  \vspace{2mm}
+  \small Run it twice: \hl{the same checksum for every table}. Loading drops and rebuilds the tables
+  in one transaction, so it is idempotent and nothing is appended twice.
+\end{frame}
+
+\begin{frame}{Data quality: tests on every run, nothing silently deleted}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \footnotesize
+      \begin{tabular}{@{}lll@{}}
+        \toprule
+        Test & Severity & Failed \\
+        \midrule
+        raw file has records & stop & 0 \\
+        price not null & quarantine & \textcolor{warnred}{\textbf{192}} \\
+        key unique, price in range & quarantine & 0 \\
+        zone in mapping table & quarantine & 0 \\
+        Eurostat value is a number & quarantine & 0 \\
+        wind + solar $\leq$ total & quarantine & 0 \\
+        every country in both sources & stop & 0 \\
+        fact key unique, FKs exist & stop & 0 \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \textbf{Found in the data}\\[1mm]
+      France and the Netherlands have \hl{no price at all on 21 November 2026}: 96 empty quarter-hours each.\\[3mm]
+      They go to the \code{quarantine} table with the test, the key, the reason and the row as JSON.\\[3mm]
+      \small\color{muted} Eurostat \code{":"} becomes NULL, never 0. Belgium and Poland have not yet
+      published September 2026, so those months keep no share.
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------ 4. one problem (2 min)
+\begin{frame}{The problem I had to solve: two clocks and two grains}
+  \begin{columns}[T]
+    \begin{column}{0.52\textwidth}
+      \begin{enumerate}\small
+        \item Prices were \hl{hourly until 30 Sep 2025} and every \hl{15 minutes after}.\\
+          BR1: hourly price = mean of 4 quarter-hours.\\
+          BR2: negative hour = hourly mean $<$ 0.
+        \item The API speaks \hl{UTC}; days and months are \hl{local}.\\
+          BR3: convert per country's time zone.
+        \item Clock changes: 30 March 2025 has \hl{23 h}, 26 October has \hl{25 h};
+          March has 743 hours and October 745.
+      \end{enumerate}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      \begin{tabular}{@{}lr@{}}
+        \toprule
+        Germany, local day & hours \\
+        \midrule
+        30 March 2025 & 23 \\
+        1 June 2025 & 24 \\
+        26 October 2025 & 25 \\
+        \bottomrule
+      \end{tabular}\\[4mm]
+      Unit tests pin each rule.\\[1mm]
+      A month counts only if \hl{every local hour} has a price (BR7).
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Star schema in DuckDB}
+  \centering
+  \resizebox{0.98\textwidth}{!}{%
+  \begin{tikzpicture}[node distance=5mm,
+    tbl/.style={draw=accent, rounded corners=2pt, align=left, font=\scriptsize, inner sep=5pt}]
+    \node[tbl, fill=boxfill] (fact) {\textbf{fact\_country\_month}\\[1pt]
+      country\_key, month\_key\\ avg / min / max price\\ negative\_price\_hours\\
+      hours\_with\_price, is\_complete\_month\\ wind, solar, total GWh\\ wind\_solar\_share, renewable\_band};
+    \node[tbl, left=of fact] (country) {\textbf{dim\_country}\\[1pt] country\_key (PK)\\
+      country\_code (Eurostat)\\ bidding\_zone\\ name, iso3, timezone};
+    \node[tbl, right=of fact] (month) {\textbf{dim\_month}\\[1pt] month\_key (YYYYMM)\\
+      year, quarter, season};
+    \draw[thick, draw=muted] (country) -- node[above, font=\tiny]{1 : n} (fact);
+    \draw[thick, draw=muted] (month) -- node[above, font=\tiny]{1 : n} (fact);
+  \end{tikzpicture}}
+  \vspace{5mm}
+
+  \raggedright
+  \textbf{Grain: one country $\times$ one month} (413 rows). Eurostat is monthly, so the coarsest source
+  sets the grain.\\[1mm]
+  \small\color{muted} PK, FK and CHECK constraints; one transaction; a failed load rolls back (tested).
+\end{frame}
+
+% ------------------------------------------------------------------ 5. dashboard and answer (2 min)
+\begin{frame}{The dashboard}
+  \centering
+  \includegraphics[height=0.70\textheight, trim=0 845 0 260, clip]{../img/dashboard.png}\\[1mm]
+  {\scriptsize\color{muted} Each dot is one month \enspace\textbullet\enspace colour = renewable band \enspace\textbullet\enspace filters: countries, years}
+\end{frame}
+
+\begin{frame}{The answer}
+  \centering
+  \includegraphics[width=0.9\textwidth, trim=0 390 0 1080, clip]{../img/dashboard.png}\\[2mm]
+  \raggedright\small
+  High-renewable months were cheaper in \hl{all 7 countries}: \hl{Belgium $-118$}, Germany $-103$,
+  Netherlands $-101$ \eur/MWh. They also had \hl{5--40$\times$ more negative-price hours}.
+\end{frame}
+
+\begin{frame}{Association, not cause: the gas crisis}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      61 of 131 low-renewable months fall in \hl{2022}, when gas prices peaked and no
+      high-renewable month occurred.\\[4mm]
+      \small
+      \begin{tabular}{@{}lr@{}}
+        \toprule
+        Average price gap & \eur/MWh \\
+        \midrule
+        all months & $-80$ \\
+        2022 left out & $-20$ \\
+        bands within each year & $-31$ \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \begin{itemize}\small
+        \item Within the same year, high-renewable months are \hl{still cheaper in all 7 countries}.
+        \item From 2023, Austria's gap reverses ($+20$).
+        \item The negative-price hours effect is robust (correlation 0.34--0.82).
+        \item Next step: add the TTF gas price as a third source and control for it.
+      \end{itemize}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Engineering, limits and next steps}
+  \begin{columns}[T]
+    \begin{column}{0.5\textwidth}
+      \textbf{Done}
+      \begin{itemize}\small
+        \item one command, log, JSON run summary, re-run proof
+        \item 15 data tests with quarantine; counts add up
+        \item 58 pytest tests, including offline end-to-end runs
+        \item \hl{CI bonus}: tests and a live mini-run on every push
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.46\textwidth}
+      \textbf{Limits $\rightarrow$ next}
+      \begin{itemize}\small
+        \item full re-extraction (7 min) $\rightarrow$ incremental with a watermark
+        \item gas, seasons, demand $\rightarrow$ controls
+        \item DE-LU includes Luxembourg; Eurostat DE does not
+        \item Eurostat lags 1--2 months $\rightarrow$ re-runs fill the gap
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  \vspace{6mm}
+  \centering{\Large\color{deep}\bfseries Thank you, questions?}
+\end{frame}
+
+\end{document}
