@@ -1,0 +1,21 @@
+/* Served automatically by Dash from the assets/ folder. */
+:root { --surface: #fcfcfb; --ink: #0b0b0b; --muted: #52514e; --line: #e7e6e2; --accent: #2a78d6; }
+body { margin: 0; background: var(--surface); color: var(--ink);
+       font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 28px; margin: 0 0 6px; }
+h2 { font-size: 16px; font-weight: 600; margin: 28px 0 4px; }
+.lead, .note { color: var(--muted); max-width: 860px; line-height: 1.45; }
+.note { font-size: 13px; margin-top: 28px; }
+.filters { display: flex; flex-wrap: wrap; gap: 24px 48px; align-items: flex-start;
+           padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.filters label { display: block; font-size: 12px; font-weight: 600; text-transform: uppercase;
+                 letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+.filters input[type=checkbox] { margin: 0 4px 0 12px; }
+.years { flex: 1 1 320px; min-width: 260px; }
+.headline { font-size: 18px; line-height: 1.45; margin: 18px 0 0; max-width: 960px; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; }
+table.results { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.results th, .results td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: right; }
+.results th:first-child, .results td:first-child { text-align: left; }
+.results th { color: var(--muted); font-weight: 600; font-size: 12px; }
