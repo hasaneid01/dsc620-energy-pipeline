@@ -1,0 +1,40 @@
+# Continuous integration: on every push, run the unit tests and a small end-to-end pipeline run.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install the requirements
+        run: pip install -r requirements.txt
+
+      - name: Unit tests and offline end-to-end tests
+        run: pytest -v
+
+      - name: Small end-to-end run on the live sources (August 2026 to today)
+        run: python run_pipeline.py --start 2026-08-01
+
+      - name: Check that the warehouse was loaded
+        run: >
+          python -c "import duckdb;
+          n = duckdb.connect('data/warehouse.duckdb', read_only=True).execute('SELECT count(*) FROM fact_country_month').fetchone()[0];
+          print(n, 'fact rows'); assert n > 0"
+
+      - name: Keep the run log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pipeline-log
+          path: logs/
