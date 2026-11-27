@@ -103,6 +103,7 @@ def build_fact(dim_country, dim_month, m_prices, m_gen):
     matched = int((fact["generation_match"] == "both").sum())
     counts["months_without_generation"] = len(fact) - matched
     counts["generation_months_outside_window"] = len(m_gen) - matched
+    counts["months_without_share"] = int(fact["wind_solar_share"].isna().sum())
 
     fact["is_complete_month"] = fact["is_complete_month"].eq(True)  # no prices: not complete
     fact["hours_with_price"] = fact["hours_with_price"].fillna(0)
