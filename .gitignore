@@ -1,5 +1,7 @@
 .env
 data/
+logs/
 __pycache__/
+.venv/
 course/
 .DS_Store

@@ -1,0 +1,8 @@
+country_code,bidding_zone,country_name,iso3,timezone
+AT,AT,Austria,AUT,Europe/Vienna
+BE,BE,Belgium,BEL,Europe/Brussels
+CZ,CZ,Czechia,CZE,Europe/Prague
+DE,DE-LU,Germany,DEU,Europe/Berlin
+FR,FR,France,FRA,Europe/Paris
+NL,NL,Netherlands,NLD,Europe/Amsterdam
+PL,PL,Poland,POL,Europe/Warsaw
