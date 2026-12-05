@@ -56,7 +56,8 @@
   {\LARGE\bfseries Renewables and Wholesale Electricity Prices in Europe}\\[4pt]
   Hasan Eid (ID 202004902) \quad\textbullet\quad Instructor: Dr.\ Ahmad Audi \quad\textbullet\quad
   Individual project, own topic\\
-  Final submission December 8, 2026 \quad\textbullet\quad Data as of the pipeline run of November 27, 2026
+  Final submission December 8, 2026 \quad\textbullet\quad Data as of the pipeline run of November 27, 2026\\
+  Repository: \url{https://github.com/captainshia/dsc620-energy-pipeline}
 \end{center}
 \vspace{-4pt}
 \rule{\linewidth}{0.4pt}
@@ -124,6 +125,9 @@ Terms & CC BY 4.0, stated in every response; \code{robots.txt} does not restrict
   \code{"24630.691 e"}. In scope, 86 values are flagged \code{e} (estimated).
 \item \emph{Missing values.} These are written \code{":"}. In scope, 6 are missing: Belgium and Poland
   have not yet published September 2026, while the other five have.
+\item \emph{Revisions.} Eurostat changes values it has already published: France's solar generation for
+  August 2026 was 4,680.866\,GWh in the proposal's download (14 Nov) and 4,958.701\,GWh on 27 Nov. This
+  is why every run downloads the file again and rebuilds, instead of appending to older data.
 \end{itemize}
 
 % =====================================================================================
@@ -229,7 +233,8 @@ BR4 & \emph{Wind and solar share} = (wind + solar) / total net generation. It is
 is missing, never guessed. \\
 BR5 & \emph{Renewable band}: each country's comparable months are ranked by share. The top third is
 \emph{high}, the bottom third \emph{low}, the rest \emph{mid}; ties are ranked by month. \\
-BR6 & \emph{Price gap} = mean monthly price of a country's high months minus that of its low months. \\
+BR6 & \emph{Price gap} = mean monthly price of a country's high months minus that of its low months.
+A month's price is the mean of its hourly prices, every hour weighing the same. \\
 BR7 & A month is \emph{complete} when every local hour has a price. Only complete months with a known
 share are compared. \\
 \bottomrule
