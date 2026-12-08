@@ -16,6 +16,9 @@
 \usepackage{titlesec}
 \usepackage{enumitem}
 \usepackage{caption}
+\usepackage[section]{placeins}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
 
 \hypersetup{
   pdftitle={Renewables and Wholesale Electricity Prices in Europe (DSC 620 Project Report)},
@@ -54,10 +57,10 @@
   {\large\bfseries Lebanese American University}\\[2pt]
   DSC 620 -- Data Engineering \quad\textbullet\quad Course Project Report\\[6pt]
   {\LARGE\bfseries Renewables and Wholesale Electricity Prices in Europe}\\[4pt]
-  Hasan Eid (ID 202004902) \quad\textbullet\quad Instructor: Dr.\ Ahmad Audi \quad\textbullet\quad
+  Hasan Eid (ID 202004902, \href{mailto:hasan.eid@lau.edu}{hasan.eid@lau.edu}) \quad\textbullet\quad Instructor: Dr.\ Ahmad Audi \quad\textbullet\quad
   Individual project, own topic\\
   Final submission December 8, 2026 \quad\textbullet\quad Data as of the pipeline run of November 27, 2026\\
-  Repository: \url{https://github.com/captainshia/dsc620-energy-pipeline}
+  \textbf{Code:} \url{https://github.com/hasaneid01/dsc620-energy-pipeline} (tag \code{v1.0})
 \end{center}
 \vspace{-4pt}
 \rule{\linewidth}{0.4pt}
@@ -167,6 +170,25 @@ rules and the model. \code{src/quality/checks.py} holds the data tests and the q
 answer. The warehouse is one DuckDB file. Staging tables live in schema \code{staging}, and the
 star schema and quarantine in the main schema.
 
+\textbf{Code.} All the code is in the repository
+\url{https://github.com/hasaneid01/dsc620-energy-pipeline}; its README runs the project from a fresh
+clone (Section~\ref{sec:run}).
+
+{\small
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\small}p{4.4cm}L@{}}
+\toprule
+run\_pipeline.py & the one command: extract, stage, test, model, load; writes the log \\
+src/extract/ & \code{prices.py} (API), \code{generation.py} (file), \code{common.py} (polite HTTP, manifest) \\
+src/transform/ & \code{staging.py} (staging tables), \code{rules.py} (BR1--BR7), \code{model.py} (joins, dimensions, fact) \\
+src/quality/checks.py & the 15 data tests and the quarantine \\
+src/load/ & \code{schema.sql} (DDL) and \code{load.py} (one-transaction load) \\
+dashboard/app.py & the Dash application \\
+seeds/countries.csv & the mapping table: country code, bidding zone, ISO-3 code, time zone \\
+tests/ & 60 \code{pytest} tests \\
+.github/workflows/ci.yml & continuous integration \\
+\bottomrule
+\end{tabularx}}
+
 % =====================================================================================
 \section{Extraction}
 
@@ -206,6 +228,10 @@ by git, and \code{.env.example} lists the variable names.
 % =====================================================================================
 \section{Transformation and Data Quality}
 
+\code{run\_pipeline.py} runs five steps in order: \emph{1/5 extract}, \emph{2/5 staging},
+\emph{3/5 data tests}, \emph{4/5 model} and \emph{5/5 load}. In each step source~1, the prices, is
+handled first, then source~2, the Eurostat file.
+
 \subsection{Staging (one table per source)}
 \begin{itemize}
 \item \code{stg\_prices} (\code{staging.py}) reads only files named \code{<zone>/<year>.json}. It
@@ -213,7 +239,8 @@ by git, and \code{.env.example} lists the variable names.
   removes exact duplicate rows (0 in this run) and adds \code{resolution\_min}: 60 or 15.
 \item \code{stg\_generation} splits the packed key into columns and strips the month headers. It
   keeps GWh rows for wind (\code{RA300}), solar (\code{RA400}) and total for the 7 countries from
-  January 2022: 1,197 of 414,450 cells. It melts the table to long form, one row per country, fuel
+  January 2022: 1,197 of 414,450 cells. Rows of other countries, for example Spain's
+  (\code{M,RA300,GWH,ES}), are dropped. It melts the table to long form, one row per country, fuel
   and month. Every cell is split into a value and a flag by \code{parse\_eurostat\_cell}.
   \code{":"} becomes NULL, never zero, and a text that is not a number is kept for the data tests.
 \item \code{ref\_country} is the mapping table \code{seeds/countries.csv}. It links the Eurostat code,
@@ -240,7 +267,19 @@ share are compared. \\
 \bottomrule
 \end{tabularx}
 
+\subsection{Aggregation: quarter-hours $\rightarrow$ hours $\rightarrow$ months}
+Prices are aggregated twice. First the four quarter-hours of each hour are averaged into one hourly
+price (BR1). Then the hours are grouped by country and \emph{local} month (BR3) into the mean, minimum
+and maximum price, the number of negative hours (BR2), and the hours with a price against the hours in
+the month (BR7). Generation is pivoted from one row per fuel to one row per country and month, with
+wind, solar, total and their flags, and the share is computed (BR4).
+
 \subsection{Joins with row-count checks (\code{src/transform/model.py})}
+\textbf{How the two sources meet.} The prices use bidding zones (\code{DE-LU}) and Eurostat uses
+country codes (\code{DE}). Before the monthly aggregation, every hourly price is merged with the
+mapping table on its bidding zone (an inner merge in \code{rules.add\_local\_time}), which gives it its
+country code and time zone. Both monthly tables then share the key (country code, month).
+
 A \emph{spine} of every country $\times$ every month is built first: 7 $\times$ 59 months = 413 rows.
 The monthly prices and then the monthly generation are attached with LEFT JOINs. After each join the
 row count must still be 413; otherwise the run stops, because a key is duplicated.
@@ -288,6 +327,44 @@ fact key unique; country and month keys exist in the dimensions & fact & stop & 
 \item \emph{Fact:} 413 rows loaded. 397 of them are comparable (complete, with a share).
 \end{itemize}
 
+\subsection{Real records through the pipeline}
+Table~\ref{tab:trace} follows real records from both sources, taken from the raw files and the
+warehouse of the final run.
+
+\begin{table}[h]
+\centering\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}p{1.55cm}LL@{}}
+\toprule
+\textbf{Step} & \textbf{Source 1: prices, zone DE-LU} & \textbf{Source 2: Eurostat, Germany} \\
+\midrule
+Extract (raw) & \code{prices/DE-LU/2026.json}: \code{unix\_seconds} 1788613200 \ldots{} 1788615900
+  (5 Sep 2026, 13:00--13:45 UTC), \code{price} $-15.00$, $-10.00$, $-8.00$, $-7.00$
+  & \code{nrg\_cb\_pem.tsv.gz}: row \code{M,RA300,GWH,DE}, column \code{2026-09}: \code{"11519.413 "};
+  Spain's row \code{M,RA300,GWH,ES} is in the file too \\
+Staging & 4 rows of \code{stg\_prices}: (DE-LU, 2026-09-05 13:00 UTC, $-15.00$, 15 min) \ldots
+  & (DE, wind, 2026-09, 11,519.413, no flag). Also: France 2023-01 \code{"5967.059 e"} $\rightarrow$
+  5,967.059 + flag \code{e}; Belgium 2026-09 \code{":"} $\rightarrow$ NULL; Spain dropped \\
+Data tests & the 4 prices pass. France 2026-11-20 23:00 UTC has no price $\rightarrow$
+  \code{quarantine}: \code{price\_not\_null}, ``price is missing'' (1 of 192)
+  & all 1,197 values pass; the NULL stays missing, it is not an error \\
+Hour & mean of the 4 = $-10.00$, \code{n\_intervals} 4; 15:00 in Europe/Berlin $\rightarrow$
+  a negative hour (BR1--BR3) & -- \\
+Month & DE 2026-09: mean 144.82, min $-19.00$, max 697.31\,\eur/MWh, 39 negative hours,
+  720 of 720 hours $\rightarrow$ complete
+  & DE 2026-09: wind 11,519.413 + solar 10,613.555, total 38,887.450\,GWh $\rightarrow$ share 0.569 \\
+Join, load & \multicolumn{2}{p{14.3cm}}{DE $\cdot$ 2026-09 is one of the 413 spine rows; both sides
+  sit in one row of \code{fact\_country\_month} (\code{country\_key} 4, \code{month\_key} 202609),
+  band \emph{high} (BR5). Belgium 2026-09 keeps its prices with no share; France 2026-11 is
+  incomplete (648 of 720 hours).} \\
+Dashboard & \multicolumn{2}{p{14.3cm}}{The dashboard plots the 397 comparable rows
+  (\code{is\_complete\_month} and a share): Germany 2026-09 is the dot at 56.9\,\% and
+  144.8\,\eur/MWh. Belgium 2026-09 and France 2026-11 are not plotted.} \\
+\bottomrule
+\end{tabularx}
+\caption{Real records followed from the two sources to the dashboard (final run).}\label{tab:trace}
+\end{table}
+
 % =====================================================================================
 \section{Data Model}
 
@@ -330,6 +407,27 @@ generation value hundreds of times and invite wrong sums. The hourly detail stay
 \code{renewable\_band} is a degenerate attribute of the fact, because it depends on both the country
 and the month.
 
+\begin{table}[h]
+\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}lLr@{}}
+\toprule
+\textbf{Column} & \textbf{Meaning} & \textbf{Germany, Sep 2026} \\
+\midrule
+\code{country\_key}, \code{month\_key} & links to the two dimensions & 4, 202609 \\
+\code{avg\_price\_eur\_mwh} & mean of the month's hourly prices (source 1) & 144.82 \\
+\code{min\_price\_eur\_mwh}, \code{max\_price\_eur\_mwh} & cheapest and most expensive hour & $-19.00$, 697.31 \\
+\code{negative\_price\_hours} & hours with a price below 0 (BR2) & 39 \\
+\code{hours\_with\_price}, \code{hours\_in\_month} & priced hours; local hours (743 in March, 745 in October) & 720, 720 \\
+\code{is\_complete\_month} & every local hour has a price (BR7) & true \\
+\code{wind\_gwh}, \code{solar\_gwh}, \code{total\_gwh} & generation from Eurostat (source 2) & 11,519.413, 10,613.555, 38,887.450 \\
+\code{wind\_solar\_share} & (wind + solar) / total (BR4) & 0.569 \\
+\code{generation\_flags} & Eurostat flags of the month & -- \\
+\code{renewable\_band} & high, mid or low third of the country's months (BR5) & high \\
+\bottomrule
+\end{tabularx}
+\caption{The 15 columns of \code{fact\_country\_month}, with one real row.}
+\end{table}
+
 \textbf{Constraints and idempotent loading.} The DDL declares primary keys, foreign keys,
 \code{NOT NULL} and a \code{CHECK} on the band. \code{load\_warehouse} runs the whole load in one
 transaction:
@@ -345,14 +443,18 @@ transaction:
 % =====================================================================================
 \section{Results}
 
-\begin{figure}[h]
+The dashboard (\code{dashboard/app.py}) reads the fact table joined with its two dimensions. It has
+two filters (countries and a range of years), the answer in one sentence, three charts and a table,
+all recomputed when a filter changes. It plots the 397 comparable months.
+
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\linewidth, trim=0 845 0 260, clip]{../img/dashboard.png}
 \caption{Dashboard: answer sentence and price against the wind and solar share, one panel per country
 (each dot is a month; colour = renewable band). Filters: countries and years.}
 \end{figure}
 
-\begin{figure}[h]
+\begin{figure}[!htb]
 \centering
 \includegraphics[width=\linewidth, trim=0 390 0 1080, clip]{../img/dashboard.png}
 \caption{Dashboard: price gap between high- and low-renewable months, and negative-price hours per month.}
@@ -473,19 +575,44 @@ verified on a fresh clone: 60 tests passed, and the short run loaded 28 fact row
 
 % =====================================================================================
 \section{AI Assistant Disclosure}
-I used an AI coding assistant, Claude Code (Anthropic, model Claude Opus 5.5), as the course
-allows:
-\begin{itemize}
-\item \emph{Proposal phase.} It helped write the two extractors and the proof printouts.
-\item \emph{Design.} It reviewed the extractors and proposed the design in \code{docs/design.md},
-  covering the instructor's comments. I approved the design before any pipeline code was written.
-\item \emph{Implementation.} It wrote the code of the pipeline, the tests (written before the code
-  they test), the dashboard and the CI workflow, and it ran the pipeline.
-\item \emph{Documents.} It drafted this report and the slides from the pipeline's real outputs.
-\end{itemize}
-The commit history shows each step.
+I used Claude Code (Anthropic, model Claude Opus 5.5), as the course allows. On the code side, Claude
+wrote the project: the extractors, the pipeline, the tests, the dashboard and the CI workflow. It also
+drafted this report and the slides from the pipeline's real outputs. My part: I chose the topic and
+the two datasets and gave the assistant their links, I checked the ETL tools it used, and I approved the
+design before any pipeline code was written. The commit history shows each step.
 
-{\color{todo}\textbf{[Hasan, complete this paragraph before submitting: what you checked yourself,
-what you changed in the assistant's output, and which decisions were your own.]}}
+% =====================================================================================
+\appendix
+\renewcommand{\thesection}{\Alph{section}}
+\section{Checklist}
+{\centering\footnotesize
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.6cm}L>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+\textbf{Project sheet, working alone} & \textbf{What the pipeline does} & \textbf{Evidence} \\
+\midrule
+2 sources of 2 types, one an API & Energy-Charts API (JSON) and the Eurostat file (TSV) & Section 2 \\
+Extraction, raw layer, manifest; re-run never duplicates & 35 calls + 1 download, saved untouched, overwritten on a re-run & 36 files, 36 manifest lines \\
+1 staging table per source & \code{stg\_prices}, \code{stg\_generation} & 514,941 and 1,197 rows \\
+$\geq$ 1 join with row-count checks & spine LEFT JOIN prices LEFT JOIN generation & 413 $\rightarrow$ 413 $\rightarrow$ 413 \\
+$\geq$ 1 business rule & BR1--BR7 in \code{rules.py} & Section 5 \\
+$\geq$ 5 data tests, quarantine table & 15 tests (stop, quarantine, warn) & 514,941 = 514,749 + 192 \\
+Star schema: 1 fact, $\geq$ 2 dimensions & \code{fact\_country\_month}, \code{dim\_country}, \code{dim\_month} & 413, 7, 59 rows \\
+Idempotent load & one transaction, tables rebuilt & identical checksums \\
+Dash: 2 charts, 1 filter & 3 charts, 2 filters, answer sentence, table & Section 7 \\
+$\geq$ 3 unit tests & 60 \code{pytest} tests & Section 8 \\
+One command, log, README & \code{run\_pipeline.py}, \code{logs/pipeline.log}, README from a fresh clone & Section 8 \\
+Bonus extension & continuous integration (GitHub Actions) & Section 8 \\
+\midrule
+\textbf{Instructor's comments on the proposal} & & \\
+\midrule
+One time grain; define a negative-price hour & quarter-hours averaged into hours; negative = mean below 0 & BR1, BR2 \\
+UTC to local time; 23- and 25-hour days & every hour on its country's clock & BR3; 743 h and 745 h \\
+Split Eurostat values and flags; never read ":" as zero & \code{"5967.059 e"} $\rightarrow$ 5,967.059 + \code{e}; \code{":"} $\rightarrow$ NULL & \code{staging.py} \\
+Mapping table DE / DE-LU, tested & \code{seeds/countries.csv}, checked on every run & unit + data tests \\
+``High-renewable month'' as a rule & top third of each country's months by share & BR5 \\
+Gas also drives prices: association, not cause & said in the results; within-year comparison & $-80$ and $-31$\,\eur/MWh \\
+\bottomrule
+\end{tabularx}
+\captionof{table}{The requirements for a student working alone and the instructor's comments, with where each is met.}\par}
 
 \end{document}

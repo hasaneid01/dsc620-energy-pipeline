@@ -1,6 +1,6 @@
 # Renewables and Wholesale Electricity Prices in Europe
 
-[![CI](https://github.com/captainshia/dsc620-energy-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/captainshia/dsc620-energy-pipeline/actions/workflows/ci.yml)
+[![CI](https://github.com/hasaneid01/dsc620-energy-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/hasaneid01/dsc620-energy-pipeline/actions/workflows/ci.yml)
 
 DSC 620 Data Engineering course project, Lebanese American University. Hasan Eid (202004902).
 
@@ -98,7 +98,7 @@ erDiagram
 You need Python 3.12 and an internet connection.
 
 ```bash
-git clone https://github.com/captainshia/dsc620-energy-pipeline.git && cd dsc620-energy-pipeline
+git clone https://github.com/hasaneid01/dsc620-energy-pipeline.git && cd dsc620-energy-pipeline
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
